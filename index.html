@@ -72,9 +72,36 @@
     const controls = new PointerLockControls(camera, document.body); scene.add(controls.getObject());
     const CHUNK_SIZE=16, LOAD_RADIUS=1, BEDROCK_Y=-32, SEA_LEVEL=2, WORLD_SEED=73129;
     const chunkKey=(cx,cz)=>`${cx},${cz}`;
+    function pixelTexture(style,base,palette){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=16;const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,16,16);
+      let seed=style.split('').reduce((n,c)=>Math.imul(n^c.charCodeAt(0),16777619),2166136261)>>>0;
+      const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};
+      if(style==='planks'||style==='shirt'||style==='pants'){
+        for(let y=0;y<16;y+=4){ctx.fillStyle=palette[0];ctx.fillRect(0,y,16,1);ctx.fillStyle=palette[1];ctx.fillRect(0,y+1,16,1);const offset=(Math.floor(y/4)%2)*5;for(let x=offset;x<16;x+=8){ctx.fillStyle=palette[0];ctx.fillRect(x,y,1,4)}}
+      }
+      if(style==='wood'){
+        for(let x=1;x<16;x+=4){ctx.fillStyle=palette[x%palette.length];ctx.fillRect(x,0,1,16)}
+        ctx.fillStyle=palette[0];ctx.fillRect(5,5,5,1);ctx.fillRect(5,10,5,1);ctx.fillRect(5,6,1,4);ctx.fillRect(9,6,1,4);
+      }
+      if(style==='crafting_table'){
+        ctx.fillStyle=palette[0];ctx.fillRect(0,0,16,2);ctx.fillRect(0,14,16,2);ctx.fillRect(0,0,2,16);ctx.fillRect(14,0,2,16);
+        for(let y=4;y<13;y+=4)for(let x=4;x<13;x+=4){ctx.fillStyle=palette[(x+y)%palette.length];ctx.fillRect(x,y,2,2)}
+      }
+      const density=style==='leaves'?48:style==='sand'?38:style==='bedrock'?34:28;
+      for(let i=0;i<density;i++){const color=palette[Math.floor(rand()*palette.length)],x=Math.floor(rand()*16),y=Math.floor(rand()*16);ctx.fillStyle=color;ctx.fillRect(x,y,style==='leaves'&&rand()>.6?2:1,1)}
+      if(style==='stone'||style==='bedrock')for(let i=0;i<7;i++){const x=Math.floor(rand()*14),y=Math.floor(rand()*14);ctx.fillStyle=palette[Math.floor(rand()*palette.length)];ctx.fillRect(x,y,2,2)}
+      const texture=new THREE.CanvasTexture(canvas);texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;texture.colorSpace=THREE.SRGBColorSpace;return texture;
+    }
     const mats = {
-      grass: new THREE.MeshLambertMaterial({color:0x66b447}), dirt:new THREE.MeshLambertMaterial({color:0x8c5b38}), stone:new THREE.MeshLambertMaterial({color:0x858b8e}),
-      wood:new THREE.MeshLambertMaterial({color:0x80512c}), planks:new THREE.MeshLambertMaterial({color:0xb9824d}), crafting_table:new THREE.MeshLambertMaterial({color:0x98643e}), leaves:new THREE.MeshLambertMaterial({color:0x378b3c}), sand:new THREE.MeshLambertMaterial({color:0xd8c477}), bedrock:new THREE.MeshLambertMaterial({color:0x343638}),
+      grass: new THREE.MeshLambertMaterial({map:pixelTexture('grass','#66b447',['#579b3c','#78c951','#4a8937','#8ad95d'])}),
+      dirt:new THREE.MeshLambertMaterial({map:pixelTexture('dirt','#8c5b38',['#75472e','#a36d45','#68432f','#b17b50'])}),
+      stone:new THREE.MeshLambertMaterial({map:pixelTexture('stone','#858b8e',['#747a7d','#a0a5a7','#62686b','#969b9e'])}),
+      wood:new THREE.MeshLambertMaterial({map:pixelTexture('wood','#80512c',['#684023','#98643a','#57371f','#ad7647'])}),
+      planks:new THREE.MeshLambertMaterial({map:pixelTexture('planks','#b9824d',['#98673f','#d29a5c','#805536'])}),
+      crafting_table:new THREE.MeshLambertMaterial({map:pixelTexture('crafting_table','#98643e',['#75472d','#c18a52','#583923'])}),
+      leaves:new THREE.MeshLambertMaterial({map:pixelTexture('leaves','#378b3c',['#286e32','#53a846','#78bd4b','#1e5c2c'])}),
+      sand:new THREE.MeshLambertMaterial({map:pixelTexture('sand','#d8c477',['#c7b46b','#e7d58b','#bca95f','#f0df9d'])}),
+      bedrock:new THREE.MeshLambertMaterial({map:pixelTexture('bedrock','#343638',['#202224','#55595b','#414547','#777b7c'])}),
     };
     const blocks = new Map(), chunkBlocks=new Map(), loadedChunks=new Set(), removedBlocks=new Set(), placedBlocks=new Map();
     const geo = new THREE.BoxGeometry(1,1,1), key=(x,y,z)=>`${x},${y},${z}`;
@@ -136,7 +163,7 @@
     const water = new THREE.Mesh(new THREE.PlaneGeometry(200,200),new THREE.MeshLambertMaterial({color:0x369bc5, transparent:true,opacity:.82})); water.rotation.x=-Math.PI/2; water.position.y=SEA_LEVEL+.45; scene.add(water);
     const playerPos=new THREE.Vector3(0,heightAt(0,0)+3,0);
     const avatar=new THREE.Group();
-    const avatarMats={shirt:new THREE.MeshLambertMaterial({color:0x3e78bd}),skin:new THREE.MeshLambertMaterial({color:0xe6b58e}),pants:new THREE.MeshLambertMaterial({color:0x35475e})};
+    const avatarMats={shirt:new THREE.MeshLambertMaterial({map:pixelTexture('shirt','#3e78bd',['#315f99','#568bd0','#284f82'])}),skin:new THREE.MeshLambertMaterial({map:pixelTexture('skin','#e6b58e',['#d49b75','#f0c5a0','#c98768'])}),pants:new THREE.MeshLambertMaterial({map:pixelTexture('pants','#35475e',['#293849','#4a607c','#202e3d'])})};
     function avatarPart(w,h,d,mat,x,y,z){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);mesh.castShadow=true;avatar.add(mesh)}
     avatarPart(.62,.78,.38,avatarMats.shirt,0,1.02,0);avatarPart(.44,.44,.44,avatarMats.skin,0,1.65,0);
     avatarPart(.25,.68,.3,avatarMats.pants,-.17,.34,0);avatarPart(.25,.68,.3,avatarMats.pants,.17,.34,0);
