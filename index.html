@@ -471,8 +471,21 @@
       const minX=Math.floor(px-0.8),maxX=Math.ceil(px+0.8),minZ=Math.floor(pz-0.8),maxZ=Math.ceil(pz+0.8);
       const minY=Math.floor(py-2.15),maxY=Math.ceil(py+0.6);
       for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++)for(let y=minY;y<=maxY;y++){
-        const b=blocks.get(key(x,y,z));if(b&&Math.abs(x-px)<.8&&Math.abs(z-pz)<.8&&py-1.65<y+.5&&py+.1>y-.5)return true;
+        const b=blocks.get(key(x,y,z));if(b&&Math.abs(x-px)<.8&&Math.abs(z-pz)<.8&&py-1.65<y+.5-.001&&py+.1>y-.5+.001)return true;
       }return false;
+    }
+    function verticalContact(px,fromY,toY,pz,descending){
+      const minX=Math.floor(px-.8),maxX=Math.ceil(px+.8),minZ=Math.floor(pz-.8),maxZ=Math.ceil(pz+.8);let contact=null;
+      for(let x=minX;x<=maxX;x++)for(let z=minZ;z<=maxZ;z++){
+        if(Math.abs(x-px)>=.8||Math.abs(z-pz)>=.8)continue;
+        const minY=Math.floor(Math.min(fromY,toY)-2.15),maxY=Math.ceil(Math.max(fromY,toY)+.6);
+        for(let y=minY;y<=maxY;y++){
+          const block=blocks.get(key(x,y,z));if(!block)continue;
+          if(descending){const top=y+.5;if(fromY-1.65>=top-.001&&toY-1.65<=top)contact=contact===null?top:Math.max(contact,top)}
+          else{const bottom=y-.5;if(fromY+.1<=bottom+.001&&toY+.1>=bottom)contact=contact===null?bottom:Math.min(contact,bottom)}
+        }
+      }
+      return contact;
     }
     let walkPhase=0,walkAmount=0,playerWalking=false;
     let prev=performance.now(); function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.05);prev=now;playerWalking=false;
@@ -485,10 +498,14 @@
         if(!collides(p.x+dx,p.y,p.z))p.x+=dx;if(!collides(p.x,p.y,p.z+dz))p.z+=dz;updateChunks(p.x,p.z);
         const wasGrounded=onGround;if(wasGrounded&&velocity.y<=0&&!collides(p.x,p.y-.08,p.z)&&fallStartY===null)fallStartY=p.y;
         velocity.y-=22*dt;let ny=p.y+velocity.y*dt;
-        if(velocity.y<=0&&collides(p.x,ny-.08,p.z)){
-          velocity.y=0;onGround=true;
-          if(!wasGrounded&&fallStartY!==null){const distance=fallStartY-p.y,fallDamage=Math.max(0,Math.floor(distance-3));if(fallDamage>0)damagePlayer(fallDamage,`La caída te hizo ${fallDamage} de daño`);fallStartY=null}
-        }else{onGround=false;p.y=ny;if(velocity.y<0&&fallStartY===null)fallStartY=p.y}
+        if(velocity.y<=0){
+          const floor=verticalContact(p.x,p.y,ny,p.z,true);
+          if(floor!==null){p.y=floor+1.65;velocity.y=0;onGround=true;if(!wasGrounded&&fallStartY!==null){const distance=fallStartY-p.y,fallDamage=Math.max(0,Math.floor(distance-3));if(fallDamage>0)damagePlayer(fallDamage,`La caída te hizo ${fallDamage} de daño`);fallStartY=null}}
+          else{onGround=false;p.y=ny;if(velocity.y<0&&fallStartY===null)fallStartY=p.y}
+        }else{
+          const ceiling=verticalContact(p.x,p.y,ny,p.z,false);
+          if(ceiling!==null){p.y=ceiling-.1;velocity.y=0;onGround=false}else{p.y=ny;onGround=false}
+        }
         playerWalking=onGround&&Math.hypot(p.x-oldX,p.z-oldZ)>.001;
         if(playerWalking){stepTimer+=dt;if(stepTimer>=.43){stepTimer=0;playFootstep(surfaceUnderPlayer())}}else if(!onGround)stepTimer=0;
         if(move.lengthSq()>0){hungerTimer+=dt;if(hungerTimer>=45){hunger=Math.max(0,hunger-1);hungerTimer=0;renderStats()}}
