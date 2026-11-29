@@ -33,6 +33,21 @@
     #inventory-grid { display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:5px }
     #crafting { margin-top:16px;padding-top:12px;border-top:1px solid #ffffff44 }
     #crafting h3 { margin:0 0 8px;font-size:17px }
+    #table-crafting { display:none;margin-top:16px;padding-top:12px;border-top:1px solid #ffffff44 }
+    #table-crafting h3 { margin:0 0 5px;font-size:17px }
+    #craft-hotbar { display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;margin:7px 0 12px }
+    #craft-hotbar .craft-cell { width:100%;height:auto;aspect-ratio:1 }
+    .craft-layout { display:flex;align-items:center;gap:12px;margin:10px 0 }
+    #craft-grid { display:grid;grid-template-columns:repeat(3,48px);gap:4px }
+    .craft-cell { width:48px;height:48px;margin:0;padding:0;border:2px solid #ffffff66;border-radius:5px;background:#252b30dd;color:#fff;font-size:22px }
+    .craft-cell:hover,#craft-output:hover:not(:disabled) { border-color:#8ee27f;background:#ffffff35 }
+    .craft-cell.selected,#craft-hotbar .craft-cell.selected,.inv-slot.craft-source-selected { border-color:#8ee27f;background:#ffffff3d;box-shadow:0 0 0 2px #8ee27f66 }
+    #craft-hotbar .craft-cell:disabled { opacity:.35;cursor:default }
+    #craft-output { width:58px;height:58px;margin:0;padding:0;border:2px solid #ffffff66;background:#252b30dd;color:#fff;font-size:25px }
+    #inventory-panel .craft-cell { width:48px;height:48px;margin:0;padding:0;font-size:22px }
+    #inventory-panel #craft-hotbar .craft-cell { width:100%;height:auto;aspect-ratio:1 }
+    #inventory-panel #craft-output { width:58px;height:58px;margin:0;padding:0;font-size:25px }
+    #craft-output:disabled { opacity:.4;cursor:default }
     #recipe-list { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px }
     #recipe-list button { margin:0;padding:8px;text-align:left;font-size:12px;background:#34464d;color:#fff;border:1px solid #ffffff44 }
     #recipe-list button:disabled { opacity:.45;cursor:not-allowed }
@@ -52,10 +67,10 @@
   <div id="hud">
     <div id="top">🌤️ <b>Modo supervivencia</b><br>Chunks 16×16 · Bedrock Y −32<br><span id="coords"></span></div>
     <div id="survival-stats" aria-label="Estado del jugador"><div id="health-bar" class="stat-row" aria-label="Vida"></div><div id="hunger-bar" class="stat-row" aria-label="Hambre"></div></div>
-    <div id="help"><b>WASD / flechas</b> moverse · <b>Espacio</b> saltar<br><b>Mantén clic izq.</b> picar · <b>Click der.</b> colocar<br><b>1–9 / rueda</b> elegir · <b>E</b> inventario<br><b>V</b> primera/tercera persona · <b>Esc</b> liberar ratón</div>
+    <div id="help"><b>WASD / flechas</b> moverse · <b>Espacio</b> saltar<br><b>Mantén clic izq.</b> picar · <b>Click der.</b> colocar / usar mesa<br><b>1–9 / rueda</b> elegir · <b>E</b> inventario<br><b>V</b> primera/tercera persona · <b>Esc</b> liberar ratón</div>
     <div id="crosshair"></div><div id="mine-progress"><span id="mine-label"></span><div id="mine-track"><div id="mine-fill"></div></div></div><div id="toast"></div><div id="hotbar"></div>
   </div>
-  <div id="inventory-panel"><h2>Inventario</h2><p>Haz clic en una casilla para intercambiarla con la ranura seleccionada. Pulsa E o usa el botón para volver.</p><div id="inventory-grid"></div><section id="crafting"><h3>Crafteo</h3><div id="recipe-list"></div></section><button id="resume-game">Volver al juego</button></div>
+  <div id="inventory-panel"><h2 id="inventory-title">Inventario</h2><p id="inventory-note">Haz clic en una casilla para intercambiarla con la ranura seleccionada. Pulsa E o usa el botón para volver.</p><div id="inventory-grid"></div><section id="crafting"><h3>Crafteo rápido</h3><div id="recipe-list"></div></section><section id="table-crafting"><h3>Mesa de crafteo 3×3</h3><p>Selecciona un material en tu barra o inventario y luego una casilla de la rejilla. Sin selección, haz clic en un material colocado para devolverlo.</p><div id="craft-hotbar"></div><div class="craft-layout"><div id="craft-grid"></div><span aria-hidden="true">➜</span><button id="craft-output" type="button" disabled>?</button></div><p id="craft-result-label">Coloca materiales para ver una receta.</p></section><button id="resume-game">Volver al juego</button></div>
   <div id="overlay"><div id="card"><section id="intro-content"><h1>Bloquecraft</h1><p>Explora un mundo de bloques, recoge materiales y construye a tu manera.</p><button id="start">Entrar al mundo</button><p class="muted">Funciona mejor en computador. Haz clic en el juego para volver a capturar el ratón.</p></section><section id="pause-content" style="display:none"><h1>Juego en pausa</h1><p>El mundo está esperando. Tómate un descanso.</p><button id="continue-game">Continuar jugando</button><p class="muted">También puedes pulsar Esc para liberar el ratón.</p></section></div></div>
   <script type="importmap">
     {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
@@ -183,15 +198,15 @@
       {type:'leaves',icon:'🍃',name:'Hojas'}, {type:'sand',icon:'🟨',name:'Arena'},
     ];
     const recipes=[
-      {type:'planks',count:4,ingredients:{wood:1},name:'4 tablones',icon:'🟫'},
-      {type:'stick',count:4,ingredients:{planks:2},name:'4 palos',icon:'🥢'},
-      {type:'crafting_table',count:1,ingredients:{planks:4},name:'Mesa de crafteo',icon:'🪚'},
-      {type:'wooden_pickaxe',count:1,ingredients:{planks:3,stick:2},name:'Pico de madera',icon:'⛏️'},
-      {type:'stone_pickaxe',count:1,ingredients:{stone:3,stick:2},name:'Pico de piedra',icon:'⚒️'},
+      {type:'planks',count:4,ingredients:{wood:1},pattern:[['wood']],name:'4 tablones',icon:'🟫'},
+      {type:'stick',count:4,ingredients:{planks:2},pattern:[['planks'],['planks']],name:'4 palos',icon:'🥢'},
+      {type:'crafting_table',count:1,ingredients:{planks:4},pattern:[['planks','planks'],['planks','planks']],name:'Mesa de crafteo',icon:'🪚'},
+      {type:'wooden_pickaxe',count:1,ingredients:{planks:3,stick:2},pattern:[['planks','planks','planks'],[null,'stick',null],[null,'stick',null]],tableOnly:true,name:'Pico de madera',icon:'⛏️'},
+      {type:'stone_pickaxe',count:1,ingredients:{stone:3,stick:2},pattern:[['stone','stone','stone'],[null,'stick',null],[null,'stick',null]],tableOnly:true,name:'Pico de piedra',icon:'⚒️'},
     ];
-    const inventory=Array.from({length:36},()=>null),bar=document.querySelector('#hotbar'),inventoryGrid=document.querySelector('#inventory-grid'),recipeList=document.querySelector('#recipe-list');
+    const inventory=Array.from({length:36},()=>null),craftingGrid=Array(9).fill(null),bar=document.querySelector('#hotbar'),inventoryGrid=document.querySelector('#inventory-grid'),recipeList=document.querySelector('#recipe-list'),craftGridElement=document.querySelector('#craft-grid'),craftHotbarElement=document.querySelector('#craft-hotbar'),craftOutput=document.querySelector('#craft-output');
     const mineBar=document.querySelector('#mine-progress'),mineFill=document.querySelector('#mine-fill'),mineLabel=document.querySelector('#mine-label');
-    let mining=false,miningKey='',miningProgress=0,inventoryOpen=false,gameStarted=false;
+    let mining=false,miningKey='',miningProgress=0,inventoryOpen=false,tableOpen=false,gameStarted=false,selectedCraftSource=null;
     let health=20,hunger=20,hungerTimer=0,starvationTimer=0,fallStartY=null;
     const healthBar=document.querySelector('#health-bar'),hungerBar=document.querySelector('#hunger-bar');
     let audioContext=null,footstepNoise=null,stepTimer=0;
@@ -227,6 +242,8 @@
     renderStats();
     for(let i=0;i<9;i++){const d=document.createElement('div');d.className='slot';d.dataset.hotbarSlot=i;bar.appendChild(d)}
     for(let i=9;i<36;i++){const d=document.createElement('div');d.className='inv-slot';d.dataset.inventorySlot=i;inventoryGrid.appendChild(d)}
+    for(let i=0;i<9;i++){const d=document.createElement('button');d.type='button';d.className='craft-cell';d.dataset.craftSlot=i;craftGridElement.appendChild(d)}
+    for(let i=0;i<9;i++){const d=document.createElement('button');d.type='button';d.className='craft-cell';d.dataset.craftSource=i;craftHotbarElement.appendChild(d)}
     function renderHeldItem(){
       for(const child of firstPersonItem.children)child.geometry?.dispose();firstPersonItem.clear();firstPersonItem.rotation.set(0,0,0);const held=inventory[selected];if(!held)return;
       const part=(geometry,material,x=0,y=0,z=0)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.frustumCulled=false;firstPersonItem.add(mesh);return mesh};
@@ -253,11 +270,13 @@
       });
       [...inventoryGrid.children].forEach((el,i)=>{
         const stack=inventory[i+9],item=stack&&items.find(v=>v.type===stack.type);
+        el.classList.toggle('craft-source-selected',tableOpen&&selectedCraftSource===i+9);
         el.innerHTML=`${item?item.icon:''}${stack?`<span class="slot-count">${stack.count}</span>`:''}`;
         el.title=stack?`${item.name}: ${stack.count}`:'Ranura vacía';
       });
       renderHeldItem();
       renderRecipes();
+      if(tableOpen)renderTableCrafting();
     }
     function addToInventory(type,count=1){
       while(count>0){let stack=inventory.find(s=>s&&s.type===type&&s.count<64);
@@ -271,9 +290,51 @@
     function canCraft(recipe){return Object.entries(recipe.ingredients).every(([type,count])=>amountOf(type)>=count)}
     function renderRecipes(){
       if(!recipeList)return;
-      recipeList.innerHTML=recipes.map((recipe,i)=>{const needs=Object.entries(recipe.ingredients).map(([type,count])=>`${items.find(item=>item.type===type)?.name||type} ${amountOf(type)}/${count}`).join(' · ');return `<button type="button" data-recipe="${i}" ${canCraft(recipe)?'':'disabled'}>${recipe.icon} ${recipe.name}<span>${needs}</span></button>`}).join('');
+      recipeList.innerHTML=recipes.map((recipe,i)=>({recipe,i})).filter(entry=>!entry.recipe.tableOnly).map(({recipe,i})=>{const needs=Object.entries(recipe.ingredients).map(([type,count])=>`${items.find(item=>item.type===type)?.name||type} ${amountOf(type)}/${count}`).join(' · ');return `<button type="button" data-recipe="${i}" ${canCraft(recipe)?'':'disabled'}>${recipe.icon} ${recipe.name}<span>${needs}</span></button>`}).join('');
+    }
+    function findTableRecipe(){
+      for(const recipe of recipes){const height=recipe.pattern.length,width=Math.max(...recipe.pattern.map(row=>row.length));
+        for(let oy=0;oy<=3-height;oy++)for(let ox=0;ox<=3-width;ox++)for(const mirrored of [false,true]){
+          let valid=true;const slots=[];
+          for(let y=0;y<3&&valid;y++)for(let x=0;x<3;x++){
+            const py=y-oy,px=x-ox;let expected=null;
+            if(py>=0&&py<height&&px>=0&&px<width)expected=recipe.pattern[py][mirrored?width-1-px:px]||null;
+            const index=y*3+x;if(craftingGrid[index]!==expected){valid=false;break}if(expected)slots.push(index);
+          }
+          if(valid)return{recipe,slots};
+        }
+      }
+      return null;
+    }
+    function renderTableCrafting(){
+      [...craftGridElement.children].forEach((button,i)=>{const type=craftingGrid[i],item=items.find(entry=>entry.type===type);button.textContent=item?.icon||'';button.title=item?.name||'Casilla vacía'});
+      [...craftHotbarElement.children].forEach((button,i)=>{const stack=inventory[i],item=stack&&items.find(entry=>entry.type===stack.type);button.textContent=item?.icon||'';button.title=stack?`${item?.name||stack.type}: ${stack.count}`:`Barra ${i+1} vacía`;button.disabled=!stack;button.classList.toggle('selected',tableOpen&&selectedCraftSource===i)});
+      const match=findTableRecipe(),item=match&&items.find(entry=>entry.type===match.recipe.type);craftOutput.disabled=!match;craftOutput.textContent=item?.icon||'?';craftOutput.title=match?`${match.recipe.name} ×${match.recipe.count}`:'Sin receta';
+      document.querySelector('#craft-result-label').textContent=match?`${match.recipe.name} ×${match.recipe.count}`:'Coloca materiales en el patrón de una receta.';
+    }
+    function selectCraftSource(inventoryIndex){
+      const stack=inventory[inventoryIndex];if(!tableOpen||!stack)return;
+      selectedCraftSource=selectedCraftSource===inventoryIndex?null:inventoryIndex;renderInventory();
+    }
+    function useCraftingCell(index){
+      if(selectedCraftSource!==null){
+        const stack=inventory[selectedCraftSource];if(!stack){selectedCraftSource=null;renderInventory();return}
+        if(craftingGrid[index]){toast('Esa casilla ya tiene un material');return}
+        craftingGrid[index]=stack.type;stack.count--;if(stack.count===0){inventory[selectedCraftSource]=null;selectedCraftSource=null}renderInventory();return;
+      }
+      const type=craftingGrid[index];if(type&&addToInventory(type)){craftingGrid[index]=null;renderTableCrafting()}
+    }
+    function craftFromTable(){
+      const match=findTableRecipe();if(!match){toast('Esa combinación no tiene receta');return}
+      if(!inventoryHasRoom(match.recipe.type,match.recipe.count)){toast('No hay espacio en el inventario');return}
+      for(const slot of match.slots)craftingGrid[slot]=null;selectedCraftSource=null;
+      addToInventory(match.recipe.type,match.recipe.count);toast(`Creaste ${match.recipe.name}`);renderTableCrafting();
+    }
+    function inventoryHasRoom(type,count){
+      const capacity=inventory.reduce((total,stack)=>total+(stack?.type===type?64-stack.count:stack?0:64),0);return capacity>=count;
     }
     function craft(recipe){
+      if(recipe.tableOnly){toast('Necesitas una mesa de crafteo');return}
       if(!canCraft(recipe)){toast('Faltan materiales');return}
       for(const [type,required] of Object.entries(recipe.ingredients)){let left=required;for(let i=0;i<inventory.length&&left>0;i++){const stack=inventory[i];if(stack?.type!==type)continue;const used=Math.min(left,stack.count);stack.count-=used;left-=used;if(stack.count===0)inventory[i]=null}}
       if(!addToInventory(recipe.type,recipe.count))toast('Inventario lleno');else toast(`Creaste ${recipe.name}`);
@@ -295,7 +356,17 @@
         mining=false;resetMining();
       }
     }
-    function resumeGame(){inventoryOpen=false;document.querySelector('#inventory-panel').style.display='none';controls.lock()}
+    function resumeGame(){
+      if(tableOpen){selectedCraftSource=null;let couldNotReturn=false;for(let i=0;i<craftingGrid.length;i++)if(craftingGrid[i]){if(addToInventory(craftingGrid[i]))craftingGrid[i]=null;else couldNotReturn=true}if(couldNotReturn)toast('Inventario lleno: quedan materiales en la mesa')}
+      inventoryOpen=false;tableOpen=false;document.querySelector('#inventory-panel').style.display='none';controls.lock();
+    }
+    function openInventory(useTable=false){
+      inventoryOpen=true;tableOpen=useTable;selectedCraftSource=null;document.querySelector('#inventory-panel').style.display='block';
+      document.querySelector('#inventory-title').textContent=useTable?'Mesa de crafteo':'Inventario';
+      document.querySelector('#inventory-note').textContent=useTable?'Coloca materiales en la rejilla 3×3 para fabricar objetos.':'Haz clic en una casilla para intercambiarla con la ranura seleccionada. Pulsa E o usa el botón para volver.';
+      document.querySelector('#crafting').style.display=useTable?'none':'block';document.querySelector('#table-crafting').style.display=useTable?'block':'none';
+      renderInventory();controls.unlock();
+    }
     renderInventory();
     function target(){ ray.setFromCamera(center,camera); return ray.intersectObjects(blockMeshes,false)[0]; }
     function toast(msg){const t=document.querySelector('#toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,1100)}
@@ -304,7 +375,10 @@
     controls.addEventListener('unlock',()=>{clearKeys();mining=false;resetMining();const overlay=document.querySelector('#overlay');if(inventoryOpen)overlay.style.display='none';else{overlay.style.display='grid';document.querySelector('#intro-content').style.display=gameStarted?'none':'block';document.querySelector('#pause-content').style.display=gameStarted?'block':'none'}});
     document.querySelector('#resume-game').addEventListener('click',resumeGame);
     document.querySelector('#continue-game').addEventListener('click',()=>controls.lock());
-    inventoryGrid.addEventListener('click',e=>{const slot=e.target.closest('[data-inventory-slot]');if(!slot)return;const i=Number(slot.dataset.inventorySlot),tmp=inventory[selected];inventory[selected]=inventory[i];inventory[i]=tmp;renderInventory()});
+    inventoryGrid.addEventListener('click',e=>{const slot=e.target.closest('[data-inventory-slot]');if(!slot)return;const i=Number(slot.dataset.inventorySlot);if(tableOpen){selectCraftSource(i+9);return}const tmp=inventory[selected];inventory[selected]=inventory[i];inventory[i]=tmp;renderInventory()});
+    craftHotbarElement.addEventListener('click',e=>{const slot=e.target.closest('[data-craft-source]');if(slot)selectCraftSource(Number(slot.dataset.craftSource))});
+    craftGridElement.addEventListener('click',e=>{const slot=e.target.closest('[data-craft-slot]');if(slot)useCraftingCell(Number(slot.dataset.craftSlot))});
+    craftOutput.addEventListener('click',craftFromTable);
     recipeList.addEventListener('click',e=>{const button=e.target.closest('[data-recipe]');if(!button)return;craft(recipes[Number(button.dataset.recipe)])});
     function pressed(...codes){return codes.some(code=>keys[code]===true)}
     function clearKeys(){for(const code in keys)keys[code]=false}
@@ -312,7 +386,7 @@
       keys[e.code]=true;
       if(e.code==='KeyE'&&!e.repeat){
         if(inventoryOpen)resumeGame();
-        else if(controls.isLocked){inventoryOpen=true;document.querySelector('#inventory-panel').style.display='block';controls.unlock()}
+        else if(controls.isLocked)openInventory(false);
       }
       if(e.code==='KeyV'&&!e.repeat){thirdPerson=!thirdPerson;avatar.visible=thirdPerson;firstPersonView.visible=!thirdPerson;toast(thirdPerson?'Vista en tercera persona':'Vista en primera persona')}
       const slot=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);
@@ -322,7 +396,7 @@
     document.addEventListener('keyup',e=>keys[e.code]=false);
     addEventListener('blur',clearKeys);
     document.addEventListener('mousedown',e=>{if(!controls.isLocked)return;if(e.button===0){const hit=target();if(hit?.object.userData.items[hit.instanceId]?.type==='bedrock'){toast('La bedrock no se puede picar');return}mining=true;e.preventDefault()}if(e.button===2){
-      const hit=target();if(!hit)return;const n=hit.face.normal,item=hit.object.userData.items[hit.instanceId],px=Math.round(item.x+n.x),py=Math.round(item.y+n.y),pz=Math.round(item.z+n.z),stack=inventory[selected];
+      const hit=target();if(!hit)return;const item=hit.object.userData.items[hit.instanceId];if(item.type==='crafting_table'){openInventory(true);return}const n=hit.face.normal,px=Math.round(item.x+n.x),py=Math.round(item.y+n.y),pz=Math.round(item.z+n.z),stack=inventory[selected];
       if(!stack){toast('Esa ranura está vacía');return}
       if(!Object.hasOwn(mats,stack.type)){toast('Ese objeto no se puede colocar');return}
       if(blocks.has(key(px,py,pz))){toast('Hay un bloque ahí');return}
