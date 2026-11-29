@@ -10,9 +10,9 @@
     canvas { display: block }
     #hud { position: fixed; inset: 0; pointer-events: none; text-shadow: 0 2px 3px #18252d; }
     #top { position: absolute; top: 14px; left: 16px; }
-    #survival-stats { position:absolute;bottom:96px;left:50%;transform:translateX(-50%);display:grid;gap:5px;padding:7px 10px;background:#14202a88;border-radius:8px;min-width:190px }
-    .stat-row { display:flex;justify-content:center;gap:2px;line-height:18px;font-size:16px;letter-spacing:-2px;white-space:nowrap }
-    .stat-row .empty { filter:grayscale(1);opacity:.48 }
+    #survival-stats { position:absolute;bottom:84px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:24px;white-space:nowrap }
+    .stat-row { display:flex;justify-content:center;gap:1px;line-height:18px }
+    .stat-icon { display:block;width:18px;height:18px;image-rendering:pixelated;filter:drop-shadow(1px 1px 0 #141414) }
     #help { position: absolute; top: 14px; right: 16px; text-align: right; line-height: 1.65; background: #14202a88; padding: 9px 12px; border-radius: 8px }
     #crosshair { position: absolute; left: 50%; top: 50%; width: 18px; height: 18px; transform: translate(-50%,-50%); }
     #crosshair:before, #crosshair:after { content: ''; position: absolute; background: white; box-shadow: 0 0 2px #000 }
@@ -56,7 +56,7 @@
     #card { max-width: 440px; margin: 20px; padding: 26px 30px; text-align: center; border: 1px solid #ffffff66; border-radius: 14px; background: #19252aeb; box-shadow: 0 15px 60px #0008 }
     h1 { margin: 0 0 8px; font-size: 30px } p { line-height: 1.55; color: #d5e2e8 } button { pointer-events: auto; cursor: pointer; border: 0; border-radius: 8px; padding: 12px 20px; color: #172027; background: #8ee27f; font-weight: 750; font-size: 16px }
     .muted { font-size: 12px; color: #adc0ca }
-    @media (max-width:600px) { #help {font-size:11px;top:8px;right:8px;padding:6px} #top {top:8px;left:8px;font-size:12px} #survival-stats {bottom:68px;min-width:160px;padding:5px 7px}.stat-row {font-size:14px}.slot {width:36px;height:38px;font-size:18px} #hotbar {gap:2px;padding:4px;bottom:12px} }
+    @media (max-width:600px) { #help {font-size:11px;top:8px;right:8px;padding:6px} #top {top:8px;left:8px;font-size:12px} #survival-stats {bottom:68px;gap:10px}.stat-icon {width:15px;height:15px}.stat-row {gap:0}.slot {width:36px;height:38px;font-size:18px} #hotbar {gap:2px;padding:4px;bottom:12px} }
   </style>
 </head>
 <body>
@@ -270,6 +270,16 @@
     let mining=false,miningKey='',miningProgress=0,inventoryOpen=false,tableOpen=false,gameStarted=false,selectedCraftSource=null;
     let health=20,hunger=20,hungerTimer=0,starvationTimer=0,fallStartY=null;
     const healthBar=document.querySelector('#health-bar'),hungerBar=document.querySelector('#hunger-bar');
+    function heartIcon(state,index){
+      const outer='M2 2h4v1h2v2h2V3h2V2h4v1h1v5h-1v2h-2v2h-2v2h-2v1H8v-1H6v-2H4v-2H3V9H2V3h1z',inner='M3 3h3v1h2v2h4V4h2V3h3v1h1v4h-1v2h-2v2h-2v1H8v-1H6v-2H4v-2H3V4h1z',clip=`heart-half-${index}`;
+      const base=state==='full'?'#e52835':'#54181e',fill=state==='half'?`<defs><clipPath id="${clip}"><rect x="0" y="0" width="8" height="16"/></clipPath></defs><path fill="#e52835" clip-path="url(#${clip})" d="${inner}"/>`:'';
+      return `<svg class="stat-icon" viewBox="0 0 18 18" aria-hidden="true" shape-rendering="crispEdges"><path fill="#171316" d="${outer}"/><path fill="${base}" d="${inner}"/>${fill}<path fill="#ff7272" d="M4 4h2v1H4z"/></svg>`;
+    }
+    function foodIcon(state,index){
+      const meatOuter='M1 8h2V5h2V3h4v1h3v2h2v4h-2v2h-2v2H7v-1H5v-2H3v-1H1z',meatInner='M2 8h2V5h2V4h3v1h3v2h2v3h-2v2h-2v1H7v-1H5v-2H3v-1H2z',boneOuter='M10 5h2V3h2V1h3v1h1v3h-1v2h-2v2h-2V8h-2z',boneInner='M11 5h2V3h2V2h2v2h-1v2h-2v2h-2V7h-1z',clip=`food-half-${index}`;
+      const base=state==='full'?'#d87827':'#52351f',fill=state==='half'?`<defs><clipPath id="${clip}"><rect x="0" y="0" width="8" height="16"/></clipPath></defs><path fill="#d87827" clip-path="url(#${clip})" d="${meatInner}"/>`:'';
+      return `<svg class="stat-icon" viewBox="0 0 18 18" aria-hidden="true" shape-rendering="crispEdges"><path fill="#171316" d="${meatOuter}"/><path fill="${base}" d="${meatInner}"/>${fill}<path fill="#171316" d="${boneOuter}"/><path fill="#eee1bd" d="${boneInner}"/></svg>`;
+    }
     let audioContext=null,footstepNoise=null,stepTimer=0;
     function prepareAudio(){
       if(audioContext){if(audioContext.state==='suspended')audioContext.resume();return}
@@ -295,8 +305,8 @@
       const thump=audioContext.createOscillator(),thumpGain=audioContext.createGain();thump.type='sine';thump.frequency.setValueAtTime(sound.frequency*variation,now);thump.frequency.exponentialRampToValueAtTime(sound.frequency*.55,now+.07);thumpGain.gain.setValueAtTime(.001,now);thumpGain.gain.linearRampToValueAtTime(sound.gain*.18,now+.008);thumpGain.gain.exponentialRampToValueAtTime(.001,now+.08);thump.connect(thumpGain);thumpGain.connect(audioContext.destination);thump.start(now);thump.stop(now+.09);
     }
     function renderStats(){
-      healthBar.innerHTML=Array.from({length:10},(_,i)=>`<span class="${health<=i*2?'empty':''}">${health>=i*2+2?'❤️':health===i*2+1?'💔':'🖤'}</span>`).join('');
-      hungerBar.innerHTML=Array.from({length:10},(_,i)=>`<span class="${hunger<=i*2?'empty':''}">${hunger>=i*2+2?'🍖':hunger===i*2+1?'🥩':'🖤'}</span>`).join('');
+      healthBar.innerHTML=Array.from({length:10},(_,i)=>heartIcon(health>=i*2+2?'full':health===i*2+1?'half':'empty',i)).join('');
+      hungerBar.innerHTML=Array.from({length:10},(_,i)=>foodIcon(hunger>=i*2+2?'full':hunger===i*2+1?'half':'empty',i)).join('');
       healthBar.title=`Vida: ${health}/20`;hungerBar.title=`Hambre: ${hunger}/20`;
     }
     function damagePlayer(amount,message){health=Math.max(0,health-amount);renderStats();if(message)toast(message);if(health===0){health=20;hunger=Math.max(hunger,10);playerPos.set(0,heightAt(0,0)+4,0);velocity.set(0,0,0);onGround=false;fallStartY=null;updateChunks(playerPos.x,playerPos.z);renderStats();toast('Te desmayaste y volviste al inicio')}}
