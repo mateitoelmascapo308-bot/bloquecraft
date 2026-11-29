@@ -56,7 +56,7 @@
     <div id="crosshair"></div><div id="mine-progress"><span id="mine-label"></span><div id="mine-track"><div id="mine-fill"></div></div></div><div id="toast"></div><div id="hotbar"></div>
   </div>
   <div id="inventory-panel"><h2>Inventario</h2><p>Haz clic en una casilla para intercambiarla con la ranura seleccionada. Pulsa E o usa el botón para volver.</p><div id="inventory-grid"></div><section id="crafting"><h3>Crafteo</h3><div id="recipe-list"></div></section><button id="resume-game">Volver al juego</button></div>
-  <div id="overlay"><div id="card"><h1>Bloquecraft</h1><p>Explora un mundo de bloques, recoge materiales y construye a tu manera.</p><button id="start">Entrar al mundo</button><p class="muted">Funciona mejor en computador. Haz clic en el juego para volver a capturar el ratón.</p></div></div>
+  <div id="overlay"><div id="card"><section id="intro-content"><h1>Bloquecraft</h1><p>Explora un mundo de bloques, recoge materiales y construye a tu manera.</p><button id="start">Entrar al mundo</button><p class="muted">Funciona mejor en computador. Haz clic en el juego para volver a capturar el ratón.</p></section><section id="pause-content" style="display:none"><h1>Juego en pausa</h1><p>El mundo está esperando. Tómate un descanso.</p><button id="continue-game">Continuar jugando</button><p class="muted">También puedes pulsar Esc para liberar el ratón.</p></section></div></div>
   <script type="importmap">
     {"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js"}}
   </script>
@@ -277,8 +277,9 @@
     function toast(msg){const t=document.querySelector('#toast');t.textContent=msg;t.style.opacity=1;clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.style.opacity=0,1100)}
     document.querySelector('#start').onclick=()=>{gameStarted=true;prepareAudio();controls.lock()};
     controls.addEventListener('lock',()=>{inventoryOpen=false;document.querySelector('#inventory-panel').style.display='none';document.querySelector('#overlay').style.display='none'});
-    controls.addEventListener('unlock',()=>{clearKeys();mining=false;resetMining();if(inventoryOpen)document.querySelector('#overlay').style.display='none';else document.querySelector('#overlay').style.display='grid'});
+    controls.addEventListener('unlock',()=>{clearKeys();mining=false;resetMining();const overlay=document.querySelector('#overlay');if(inventoryOpen)overlay.style.display='none';else{overlay.style.display='grid';document.querySelector('#intro-content').style.display=gameStarted?'none':'block';document.querySelector('#pause-content').style.display=gameStarted?'block':'none'}});
     document.querySelector('#resume-game').addEventListener('click',resumeGame);
+    document.querySelector('#continue-game').addEventListener('click',()=>controls.lock());
     inventoryGrid.addEventListener('click',e=>{const slot=e.target.closest('[data-inventory-slot]');if(!slot)return;const i=Number(slot.dataset.inventorySlot),tmp=inventory[selected];inventory[selected]=inventory[i];inventory[i]=tmp;renderInventory()});
     recipeList.addEventListener('click',e=>{const button=e.target.closest('[data-recipe]');if(!button)return;craft(recipes[Number(button.dataset.recipe)])});
     function pressed(...codes){return codes.some(code=>keys[code]===true)}
