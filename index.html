@@ -169,7 +169,8 @@
     avatarPart(.25,.68,.3,avatarMats.pants,-.17,.34,0);avatarPart(.25,.68,.3,avatarMats.pants,.17,.34,0);
     avatarPart(.22,.72,.28,avatarMats.skin,-.44,1.02,0);avatarPart(.22,.72,.28,avatarMats.skin,.44,1.02,0);
     avatar.visible=false;scene.add(avatar);let thirdPerson=false;
-    const ray = new THREE.Raycaster(); ray.far=6; const center=new THREE.Vector2(0,0), keys={}, velocity=new THREE.Vector3(); let onGround=false, selected=0;
+    const ray = new THREE.Raycaster(); ray.far=6;const cameraRay=new THREE.Raycaster(),cameraBack=new THREE.Vector3(),cameraGoal=new THREE.Vector3();
+    const center=new THREE.Vector2(0,0), keys={}, velocity=new THREE.Vector3(); let onGround=false, selected=0;
     const items=[
       {type:'grass',icon:'🌿',name:'Césped'}, {type:'dirt',icon:'🟫',name:'Tierra'}, {type:'stone',icon:'🪨',name:'Piedra'},
       {type:'wood',icon:'🪵',name:'Madera'}, {type:'planks',icon:'🟫',name:'Tablones'}, {type:'stick',icon:'🥢',name:'Palos'},
@@ -339,7 +340,12 @@
       updateMining(dt);
       avatar.position.set(playerPos.x,playerPos.y-1.65,playerPos.z);avatar.rotation.y=Number.isFinite(camera.rotation.y)?camera.rotation.y:0;
       water.position.x=playerPos.x;water.position.z=playerPos.z;
-      if(thirdPerson){const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);forward.y=0;forward.normalize();camera.position.copy(playerPos).addScaledVector(forward,-4).add(new THREE.Vector3(0,.45,0));}else camera.position.copy(playerPos);
+      if(thirdPerson){
+        cameraBack.set(0,0,1).applyQuaternion(camera.quaternion).normalize();cameraRay.set(playerPos,cameraBack);cameraRay.far=4.5;
+        const obstruction=cameraRay.intersectObjects(blockMeshes,false)[0],distance=obstruction?Math.max(.65,obstruction.distance-.28):4.5;
+        cameraGoal.copy(playerPos).addScaledVector(cameraBack,distance);
+        camera.position.lerp(cameraGoal,obstruction?1:1-Math.exp(-dt*10));
+      }else camera.position.copy(playerPos);
       renderer.render(scene,camera);
     } requestAnimationFrame(animate);
     addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
