@@ -118,7 +118,16 @@
       sand:new THREE.MeshLambertMaterial({map:pixelTexture('sand','#d8c477',['#c7b46b','#e7d58b','#bca95f','#f0df9d'])}),
       bedrock:new THREE.MeshLambertMaterial({map:pixelTexture('bedrock','#343638',['#202224','#55595b','#414547','#777b7c'])}),
     };
-    const blocks = new Map(), chunkBlocks=new Map(), loadedChunks=new Set(), removedBlocks=new Set(), placedBlocks=new Map();
+    const animalMaterials={
+      cow:new THREE.MeshLambertMaterial({map:pixelTexture('cow','#79543b',['#603d2c','#a77c59','#4a3227'])}),
+      patch:new THREE.MeshLambertMaterial({map:pixelTexture('cowpatch','#eee9dc',['#d8d2c5','#faf7ed','#b9b3a8'])}),
+      wool:new THREE.MeshLambertMaterial({map:pixelTexture('wool','#eee9dc',['#d8d2c5','#faf7ed','#c9c3b7'])}),
+      face:new THREE.MeshLambertMaterial({map:pixelTexture('animalface','#bd9272',['#a87a5e','#d2a789','#e0b89a'])}),
+      pig:new THREE.MeshLambertMaterial({map:pixelTexture('pig','#e38c91',['#ce747c','#f1a6a6','#bd646f'])}),
+      hoof:new THREE.MeshLambertMaterial({map:pixelTexture('hoof','#57463b',['#41342c','#756253','#302721'])}),
+      eye:new THREE.MeshLambertMaterial({color:0x211b18}), horn:new THREE.MeshLambertMaterial({color:0xe6dfc7}),
+    };
+    const blocks = new Map(), chunkBlocks=new Map(), loadedChunks=new Set(), removedBlocks=new Set(), placedBlocks=new Map(),animals=new Map();
     const geo = new THREE.BoxGeometry(1,1,1), key=(x,y,z)=>`${x},${y},${z}`;
     let blockMeshes=[];
     let worldReady=false,batchBlocks=false;
@@ -149,6 +158,53 @@
     function noise2(x,z){const ix=Math.floor(x),iz=Math.floor(z),fx=smooth(x-ix),fz=smooth(z-iz);const a=hash2(ix,iz),b=hash2(ix+1,iz),c=hash2(ix,iz+1),d=hash2(ix+1,iz+1);const ab=a+(b-a)*fx,cd=c+(d-c)*fx;return ab+(cd-ab)*fz}
     function fbm(x,z,octaves=4){let value=0,amplitude=.5,total=0;for(let i=0;i<octaves;i++){value+=noise2(x,z)*amplitude;total+=amplitude;x*=2;z*=2;amplitude*=.5}return value/total}
     function heightAt(x,z){const broad=fbm(x*.035,z*.035,4),detail=fbm(x*.11+37,z*.11-19,3);return Math.max(BEDROCK_Y+1,Math.min(15,Math.floor(4+(broad-.5)*22+(detail-.5)*5)))}
+    function animalPart(group,w,h,d,material,x,y,z){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh}
+    function createAnimal(type,x,y,z,ownerChunk){
+      const group=new THREE.Group(),legs=[];
+      if(type==='cow'){
+        animalPart(group,.86,.62,.54,animalMaterials.cow,0,.72,0);
+        animalPart(group,.35,.34,.035,animalMaterials.patch,-.18,.92,.278);animalPart(group,.28,.24,.035,animalMaterials.patch,.2,.63,-.278);
+        animalPart(group,.4,.4,.38,animalMaterials.face,.53,.91,0);animalPart(group,.2,.16,.34,animalMaterials.face,.79,.78,0);
+        animalPart(group,.09,.18,.08,animalMaterials.horn,.42,1.16,.18);animalPart(group,.09,.18,.08,animalMaterials.horn,.42,1.16,-.18);
+        for(const side of [-1,1])animalPart(group,.055,.07,.035,animalMaterials.eye,.68,1.01,side*.195);
+      }else if(type==='sheep'){
+        animalPart(group,.9,.68,.64,animalMaterials.wool,0,.77,0);
+        for(const [x,z] of [[-.28,-.23],[.28,-.23],[-.28,.23],[.28,.23],[0,0]])animalPart(group,.34,.34,.34,animalMaterials.wool,x,.78,z);
+        animalPart(group,.36,.38,.34,animalMaterials.face,.55,.94,0);
+        for(const side of [-1,1])animalPart(group,.055,.07,.035,animalMaterials.eye,.69,1.02,side*.175);
+      }else{
+        animalPart(group,.82,.5,.53,animalMaterials.pig,0,.64,0);
+        animalPart(group,.38,.36,.38,animalMaterials.pig,.52,.78,0);animalPart(group,.2,.16,.4,animalMaterials.face,.79,.68,0);
+        animalPart(group,.055,.07,.025,animalMaterials.eye,.67,.87,.197);animalPart(group,.055,.07,.025,animalMaterials.eye,.67,.87,-.197);
+        animalPart(group,.025,.04,.025,animalMaterials.hoof,.9,.7,.085);animalPart(group,.025,.04,.025,animalMaterials.hoof,.9,.7,-.085);
+      }
+      const legMat=type==='cow'||type==='pig'?animalMaterials.hoof:animalMaterials.face;
+      for(const lx of [-.27,.27])for(const lz of [-.18,.18])legs.push(animalPart(group,.17,.44,.17,legMat,lx,.22,lz));
+      animalPart(group,.12,.12,.12,type==='pig'?animalMaterials.pig:animalMaterials.cow,-.48,.72,0);
+      group.position.set(x,y,z);scene.add(group);
+      return{group,legs,type,ownerChunk,homeX:Math.floor(x/CHUNK_SIZE)*CHUNK_SIZE,homeZ:Math.floor(z/CHUNK_SIZE)*CHUNK_SIZE,targetX:x,targetZ:z,turnTimer:0,phase:Math.random()*Math.PI*2,speed:type==='sheep'?.72:.82};
+    }
+    function spawnAnimals(cx,cz){
+      const ownerChunk=chunkKey(cx,cz),count=hash2(cx+223,cz-719)>.38?2:1;
+      for(let i=0;i<count;i++){
+        const x=cx*CHUNK_SIZE+3+Math.floor(hash2(cx*37+i*11,cz*19+5)*10),z=cz*CHUNK_SIZE+3+Math.floor(hash2(cx*23+9,cz*41+i)*10),y=heightAt(x,z);
+        if(y<=SEA_LEVEL+2||blocks.get(key(x,y,z))?.type!=='grass'||blocks.has(key(x,y+1,z))||blocks.has(key(x,y+2,z)))continue;
+        const species=hash2(cx*31+i*13,cz*17-i*7),type=species<.38?'cow':species<.7?'sheep':'pig',id=`${ownerChunk}:${i}`;
+        animals.set(id,createAnimal(type,x,y+.5,z,ownerChunk));
+      }
+    }
+    function updateAnimals(dt){
+      for(const animal of animals.values()){
+        animal.turnTimer-=dt;
+        if(animal.turnTimer<=0){animal.targetX=animal.homeX+3+Math.random()*10;animal.targetZ=animal.homeZ+3+Math.random()*10;animal.turnTimer=2+Math.random()*4}
+        const dx=animal.targetX-animal.group.position.x,dz=animal.targetZ-animal.group.position.z,distance=Math.hypot(dx,dz);
+        if(distance>.12){const step=Math.min(distance,animal.speed*dt),nx=animal.group.position.x+dx/distance*step,nz=animal.group.position.z+dz/distance*step,nextHeight=heightAt(nx,nz),gx=Math.round(nx),gz=Math.round(nz);
+          if(Math.abs(nextHeight-(animal.group.position.y-.5))>1||blocks.has(key(gx,nextHeight+1,gz))||blocks.has(key(gx,nextHeight+2,gz))){animal.turnTimer=0;continue}
+          animal.group.position.set(nx,nextHeight+.5,nz);animal.group.rotation.y=Math.atan2(-dz,dx);animal.phase+=dt*8;
+          const swing=Math.sin(animal.phase)*.48;animal.legs[0].rotation.x=swing;animal.legs[3].rotation.x=swing;animal.legs[1].rotation.x=-swing;animal.legs[2].rotation.x=-swing;
+        }else for(const leg of animal.legs)leg.rotation.x=0;
+      }
+    }
     function generateChunk(cx,cz){
       const ck=chunkKey(cx,cz);if(loadedChunks.has(ck))return false;
       loadedChunks.add(ck);chunkBlocks.set(ck,new Set());
@@ -165,12 +221,13 @@
         }
       }
       for(const [k,b] of placedBlocks)if(Math.floor(b.x/CHUNK_SIZE)===cx&&Math.floor(b.z/CHUNK_SIZE)===cz)addBlock(b.x,b.y,b.z,b.type,'player');
+      spawnAnimals(cx,cz);
       return true;
     }
     function updateChunks(px,pz){
       const cx=Math.floor(px/CHUNK_SIZE),cz=Math.floor(pz/CHUNK_SIZE);let changed=false;batchBlocks=true;
       for(let ox=-LOAD_RADIUS;ox<=LOAD_RADIUS;ox++)for(let oz=-LOAD_RADIUS;oz<=LOAD_RADIUS;oz++)if(generateChunk(cx+ox,cz+oz))changed=true;
-      for(const ck of [...loadedChunks]){const [qx,qz]=ck.split(',').map(Number);if(Math.abs(qx-cx)>LOAD_RADIUS||Math.abs(qz-cz)>LOAD_RADIUS){for(const k of chunkBlocks.get(ck)||[])blocks.delete(k);chunkBlocks.delete(ck);loadedChunks.delete(ck);changed=true}}
+      for(const ck of [...loadedChunks]){const [qx,qz]=ck.split(',').map(Number);if(Math.abs(qx-cx)>LOAD_RADIUS||Math.abs(qz-cz)>LOAD_RADIUS){for(const k of chunkBlocks.get(ck)||[])blocks.delete(k);chunkBlocks.delete(ck);loadedChunks.delete(ck);for(const [id,animal] of animals)if(animal.ownerChunk===ck){scene.remove(animal.group);animals.delete(id)}changed=true}}
       batchBlocks=false;if(changed&&worldReady)rebuildMeshes();
     }
     batchBlocks=true;for(let cx=-LOAD_RADIUS;cx<=LOAD_RADIUS;cx++)for(let cz=-LOAD_RADIUS;cz<=LOAD_RADIUS;cz++)generateChunk(cx,cz);batchBlocks=false;
@@ -436,6 +493,7 @@
         if(p.y<BEDROCK_Y-10){p.set(0,heightAt(0,0)+4,0);velocity.set(0,0,0);onGround=false;fallStartY=null;updateChunks(p.x,p.z);toast('Volviste al punto de inicio')}
         document.querySelector('#coords').textContent=`X ${p.x.toFixed(1)} · Y ${p.y.toFixed(1)} · Z ${p.z.toFixed(1)}`;
       }
+      if(controls.isLocked)updateAnimals(dt);
       updateMining(dt);
       const walkTarget=thirdPerson&&controls.isLocked&&playerWalking?1:0;walkAmount+=(walkTarget-walkAmount)*Math.min(1,dt*12);if(walkAmount>.01)walkPhase+=dt*10;
       const stride=Math.sin(walkPhase)*.62*walkAmount;leftLeg.rotation.x=stride;rightLeg.rotation.x=-stride;leftArm.rotation.x=-stride*.8;rightArm.rotation.x=stride*.8;
