@@ -23,10 +23,6 @@
     .slot.active { border: 3px solid white; background: #ffffff44 }
     .slot .slot-key { position:absolute;top:0;left:3px;font-size:9px;line-height:11px;color:#fff9 }
     .slot .slot-count, .inv-slot .slot-count { position:absolute;right:2px;bottom:0;font-size:12px;font-weight:800;line-height:14px;color:white }
-    #mine-progress { position:absolute;left:50%;top:calc(50% + 28px);transform:translateX(-50%);width:190px;padding:5px 8px;background:#111b;border-radius:6px;display:none;font-size:12px }
-    #mine-label { display:block;margin-bottom:4px;text-align:center }
-    #mine-track { width:100%;height:7px;background:#ffffff55;border-radius:5px;overflow:hidden }
-    #mine-fill { width:100%;height:100%;background:#f1d35a;transform:scaleX(0);transform-origin:left center }
     #inventory-panel { position:fixed;z-index:5;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,calc(100vw - 24px));max-height:90vh;overflow-y:auto;padding:18px;background:#17232af2;border:2px solid #ffffffaa;border-radius:12px;box-shadow:0 18px 70px #000a;display:none;pointer-events:auto;text-shadow:0 2px 3px #18252d }
     #inventory-panel h2 { margin:0 0 5px;font-size:22px }
     #inventory-panel p { margin:0 0 14px;font-size:12px;color:#c4d4dc }
@@ -68,7 +64,7 @@
     <div id="top">🌤️ <b>Modo supervivencia</b><br>Chunks 16×16 · Bedrock Y −32<br><span id="coords"></span></div>
     <div id="survival-stats" aria-label="Estado del jugador"><div id="health-bar" class="stat-row" aria-label="Vida"></div><div id="hunger-bar" class="stat-row" aria-label="Hambre"></div></div>
     <div id="help"><b>WASD / flechas</b> moverse · <b>Espacio</b> saltar<br><b>Mantén clic izq.</b> picar · <b>Click der.</b> colocar / usar mesa<br><b>1–9 / rueda</b> elegir · <b>E</b> inventario<br><b>V</b> primera/tercera persona · <b>Esc</b> liberar ratón</div>
-    <div id="crosshair"></div><div id="mine-progress"><span id="mine-label"></span><div id="mine-track"><div id="mine-fill"></div></div></div><div id="toast"></div><div id="hotbar"></div>
+    <div id="crosshair"></div><div id="toast"></div><div id="hotbar"></div>
   </div>
   <div id="inventory-panel"><h2 id="inventory-title">Inventario</h2><p id="inventory-note">Haz clic en una casilla para intercambiarla con la ranura seleccionada. Pulsa E o usa el botón para volver.</p><div id="inventory-grid"></div><section id="crafting"><h3>Crafteo rápido</h3><div id="recipe-list"></div></section><section id="table-crafting"><h3>Mesa de crafteo 3×3</h3><p>Selecciona un material en tu barra o inventario y luego una casilla de la rejilla. Sin selección, haz clic en un material colocado para devolverlo.</p><div id="craft-hotbar"></div><div class="craft-layout"><div id="craft-grid"></div><span aria-hidden="true">➜</span><button id="craft-output" type="button" disabled>?</button></div><p id="craft-result-label">Coloca materiales para ver una receta.</p></section><button id="resume-game">Volver al juego</button></div>
   <div id="overlay"><div id="card"><section id="intro-content"><h1>Bloquecraft</h1><p>Explora un mundo de bloques, recoge materiales y construye a tu manera.</p><button id="start">Entrar al mundo</button><p class="muted">Funciona mejor en computador. Haz clic en el juego para volver a capturar el ratón.</p></section><section id="pause-content" style="display:none"><h1>Juego en pausa</h1><p>El mundo está esperando. Tómate un descanso.</p><button id="continue-game">Continuar jugando</button><p class="muted">También puedes pulsar Esc para liberar el ratón.</p></section></div></div>
@@ -118,6 +114,15 @@
       sand:new THREE.MeshLambertMaterial({map:pixelTexture('sand','#d8c477',['#c7b46b','#e7d58b','#bca95f','#f0df9d'])}),
       bedrock:new THREE.MeshLambertMaterial({map:pixelTexture('bedrock','#343638',['#202224','#55595b','#414547','#777b7c'])}),
     };
+    const crackPaths=[[[8,8],[6,6],[6,3],[4,1]],[[8,8],[10,6],[10,3],[13,1]],[[8,8],[5,9],[3,12],[1,13]],[[8,8],[11,9],[13,12],[15,14]],[[6,6],[3,6],[1,4]],[[10,6],[13,5],[15,3]],[[5,9],[5,12],[3,15]],[[11,9],[12,12],[15,13]],[[8,8],[8,5],[7,3],[8,1]]];
+    function crackTexture(stage){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=16;const ctx=canvas.getContext('2d'),count=Math.ceil((stage+1)/10*crackPaths.length);
+      ctx.lineCap='square';ctx.lineJoin='miter';ctx.lineWidth=1.45;ctx.strokeStyle='#171717';
+      for(const path of crackPaths.slice(0,count)){ctx.beginPath();ctx.moveTo(path[0][0],path[0][1]);for(const [x,y] of path.slice(1))ctx.lineTo(x,y);ctx.stroke()}
+      const texture=new THREE.CanvasTexture(canvas);texture.magFilter=THREE.NearestFilter;texture.minFilter=THREE.NearestFilter;texture.generateMipmaps=false;return texture;
+    }
+    const crackMaterials=Array.from({length:10},(_,stage)=>new THREE.MeshBasicMaterial({map:crackTexture(stage),transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,side:THREE.DoubleSide}));
+    const crackOverlay=new THREE.Mesh(new THREE.BoxGeometry(1.008,1.008,1.008),crackMaterials[0]);crackOverlay.visible=false;crackOverlay.renderOrder=2;scene.add(crackOverlay);
     const animalMaterials={
       cow:new THREE.MeshLambertMaterial({map:pixelTexture('cow','#79543b',['#603d2c','#a77c59','#4a3227'])}),
       patch:new THREE.MeshLambertMaterial({map:pixelTexture('cowpatch','#eee9dc',['#d8d2c5','#faf7ed','#b9b3a8'])}),
@@ -262,7 +267,6 @@
       {type:'stone_pickaxe',count:1,ingredients:{stone:3,stick:2},pattern:[['stone','stone','stone'],[null,'stick',null],[null,'stick',null]],tableOnly:true,name:'Pico de piedra',icon:'⚒️'},
     ];
     const inventory=Array.from({length:36},()=>null),craftingGrid=Array(9).fill(null),bar=document.querySelector('#hotbar'),inventoryGrid=document.querySelector('#inventory-grid'),recipeList=document.querySelector('#recipe-list'),craftGridElement=document.querySelector('#craft-grid'),craftHotbarElement=document.querySelector('#craft-hotbar'),craftOutput=document.querySelector('#craft-output');
-    const mineBar=document.querySelector('#mine-progress'),mineFill=document.querySelector('#mine-fill'),mineLabel=document.querySelector('#mine-label');
     let mining=false,miningKey='',miningProgress=0,inventoryOpen=false,tableOpen=false,gameStarted=false,selectedCraftSource=null;
     let health=20,hunger=20,hungerTimer=0,starvationTimer=0,fallStartY=null;
     const healthBar=document.querySelector('#health-bar'),hungerBar=document.querySelector('#hunger-bar');
@@ -396,7 +400,7 @@
       for(const [type,required] of Object.entries(recipe.ingredients)){let left=required;for(let i=0;i<inventory.length&&left>0;i++){const stack=inventory[i];if(stack?.type!==type)continue;const used=Math.min(left,stack.count);stack.count-=used;left-=used;if(stack.count===0)inventory[i]=null}}
       if(!addToInventory(recipe.type,recipe.count))toast('Inventario lleno');else toast(`Creaste ${recipe.name}`);
     }
-    function resetMining(){miningKey='';miningProgress=0;mineBar.style.display='none';mineFill.style.transform='scaleX(0)'}
+    function resetMining(){miningKey='';miningProgress=0;crackOverlay.visible=false}
     function updateMining(dt){
       if(!mining||!controls.isLocked){resetMining();return}
       const hit=target();if(!hit){resetMining();return}
@@ -405,8 +409,7 @@
       if(blockKey!==miningKey){miningKey=blockKey;miningProgress=0}
       const data=items.find(item=>item.type===block.type),baseDuration={grass:.55,dirt:.5,stone:1.35,wood:.9,leaves:.28,sand:.45,planks:.65,crafting_table:.8}[block.type]||.7;
       const held=inventory[selected],toolBonus=held?.type==='wooden_pickaxe'&&['wood','planks','crafting_table'].includes(block.type)?2:held?.type==='stone_pickaxe'&&['stone','sand','grass','dirt'].includes(block.type)?2.5:1,duration=baseDuration/toolBonus;
-      mineBar.style.display='block';mineLabel.textContent=`Picando ${data?.name||'bloque'}`;
-      miningProgress=Math.min(1,miningProgress+dt/duration);mineFill.style.transform=`scaleX(${miningProgress})`;
+      miningProgress=Math.min(1,miningProgress+dt/duration);crackOverlay.position.set(block.x,block.y,block.z);crackOverlay.material=crackMaterials[Math.min(9,Math.ceil(miningProgress*10)-1)];crackOverlay.visible=true;
       if(miningProgress>=1){
         if(addToInventory(block.type)){removeBlock(hit.object,hit.instanceId);toast(`${data?.name||'Bloque'} guardado`)}
         else toast('Inventario lleno');
