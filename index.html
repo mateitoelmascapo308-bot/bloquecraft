@@ -344,7 +344,7 @@
         cameraBack.set(0,0,1).applyQuaternion(camera.quaternion).normalize();cameraRay.set(playerPos,cameraBack);cameraRay.far=4.5;
         const obstruction=cameraRay.intersectObjects(blockMeshes,false)[0],distance=obstruction?Math.max(.65,obstruction.distance-.28):4.5;
         cameraGoal.copy(playerPos).addScaledVector(cameraBack,distance);
-        camera.position.lerp(cameraGoal,obstruction?1:1-Math.exp(-dt*10));
+        camera.position.copy(cameraGoal);
       }else camera.position.copy(playerPos);
       renderer.render(scene,camera);
     } requestAnimationFrame(animate);
