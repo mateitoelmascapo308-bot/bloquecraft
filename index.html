@@ -164,10 +164,10 @@
     const playerPos=new THREE.Vector3(0,heightAt(0,0)+3,0);
     const avatar=new THREE.Group();
     const avatarMats={shirt:new THREE.MeshLambertMaterial({map:pixelTexture('shirt','#3e78bd',['#315f99','#568bd0','#284f82'])}),skin:new THREE.MeshLambertMaterial({map:pixelTexture('skin','#e6b58e',['#d49b75','#f0c5a0','#c98768'])}),pants:new THREE.MeshLambertMaterial({map:pixelTexture('pants','#35475e',['#293849','#4a607c','#202e3d'])})};
-    function avatarPart(w,h,d,mat,x,y,z){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);mesh.castShadow=true;avatar.add(mesh)}
+    function avatarPart(w,h,d,mat,x,y,z){const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);mesh.position.set(x,y,z);mesh.castShadow=true;avatar.add(mesh);return mesh}
     avatarPart(.62,.78,.38,avatarMats.shirt,0,1.02,0);avatarPart(.44,.44,.44,avatarMats.skin,0,1.65,0);
-    avatarPart(.25,.68,.3,avatarMats.pants,-.17,.34,0);avatarPart(.25,.68,.3,avatarMats.pants,.17,.34,0);
-    avatarPart(.22,.72,.28,avatarMats.skin,-.44,1.02,0);avatarPart(.22,.72,.28,avatarMats.skin,.44,1.02,0);
+    const leftLeg=avatarPart(.25,.68,.3,avatarMats.pants,-.17,.34,0),rightLeg=avatarPart(.25,.68,.3,avatarMats.pants,.17,.34,0);
+    const leftArm=avatarPart(.22,.72,.28,avatarMats.skin,-.44,1.02,0),rightArm=avatarPart(.22,.72,.28,avatarMats.skin,.44,1.02,0);
     avatar.visible=false;scene.add(avatar);let thirdPerson=false;
     const ray = new THREE.Raycaster(); ray.far=6;const cameraRay=new THREE.Raycaster(),cameraBack=new THREE.Vector3(),cameraGoal=new THREE.Vector3();
     const center=new THREE.Vector2(0,0), keys={}, velocity=new THREE.Vector3(); let onGround=false, selected=0;
@@ -317,7 +317,8 @@
         const b=blocks.get(key(x,y,z));if(b&&Math.abs(x-px)<.8&&Math.abs(z-pz)<.8&&py-1.65<y+.5&&py+.1>y-.5)return true;
       }return false;
     }
-    let prev=performance.now(); function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.05);prev=now;
+    let walkPhase=0,walkAmount=0,playerWalking=false;
+    let prev=performance.now(); function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-prev)/1000,.05);prev=now;playerWalking=false;
       if(controls.isLocked){const speed=5.3, forwardInput=Number(pressed('KeyW','KeyZ','ArrowUp'))-Number(pressed('KeyS','ArrowDown')),sideInput=Number(pressed('KeyD','KeyQ','ArrowRight'))-Number(pressed('KeyA','ArrowLeft'));let yaw=camera.rotation.y;const p=playerPos;
         if(!Number.isFinite(p.x)||!Number.isFinite(p.y)||!Number.isFinite(p.z)||!Number.isFinite(yaw)){p.set(0,heightAt(0,0)+4,0);velocity.set(0,0,0);onGround=false;camera.rotation.set(0,0,0);yaw=0;}
         const forward=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);forward.y=0;forward.normalize();const right=new THREE.Vector3(1,0,0).applyQuaternion(camera.quaternion);right.y=0;right.normalize();
@@ -331,14 +332,17 @@
           velocity.y=0;onGround=true;
           if(!wasGrounded&&fallStartY!==null){const distance=fallStartY-p.y,fallDamage=Math.max(0,Math.floor(distance-3));if(fallDamage>0)damagePlayer(fallDamage,`La caída te hizo ${fallDamage} de daño`);fallStartY=null}
         }else{onGround=false;p.y=ny;if(velocity.y<0&&fallStartY===null)fallStartY=p.y}
-        if(onGround&&Math.hypot(p.x-oldX,p.z-oldZ)>.001){stepTimer+=dt;if(stepTimer>=.43){stepTimer=0;playFootstep(surfaceUnderPlayer())}}else if(!onGround)stepTimer=0;
+        playerWalking=onGround&&Math.hypot(p.x-oldX,p.z-oldZ)>.001;
+        if(playerWalking){stepTimer+=dt;if(stepTimer>=.43){stepTimer=0;playFootstep(surfaceUnderPlayer())}}else if(!onGround)stepTimer=0;
         if(move.lengthSq()>0){hungerTimer+=dt;if(hungerTimer>=45){hunger=Math.max(0,hunger-1);hungerTimer=0;renderStats()}}
         if(hunger===0){starvationTimer+=dt;if(starvationTimer>=8){starvationTimer=0;damagePlayer(1,'El hambre te está haciendo daño')}}else starvationTimer=0;
         if(p.y<BEDROCK_Y-10){p.set(0,heightAt(0,0)+4,0);velocity.set(0,0,0);onGround=false;fallStartY=null;updateChunks(p.x,p.z);toast('Volviste al punto de inicio')}
         document.querySelector('#coords').textContent=`X ${p.x.toFixed(1)} · Y ${p.y.toFixed(1)} · Z ${p.z.toFixed(1)}`;
       }
       updateMining(dt);
-      avatar.position.set(playerPos.x,playerPos.y-1.65,playerPos.z);avatar.rotation.y=Number.isFinite(camera.rotation.y)?camera.rotation.y:0;
+      const walkTarget=thirdPerson&&controls.isLocked&&playerWalking?1:0;walkAmount+=(walkTarget-walkAmount)*Math.min(1,dt*12);if(walkAmount>.01)walkPhase+=dt*10;
+      const stride=Math.sin(walkPhase)*.62*walkAmount;leftLeg.rotation.x=stride;rightLeg.rotation.x=-stride;leftArm.rotation.x=-stride*.8;rightArm.rotation.x=stride*.8;
+      avatar.position.set(playerPos.x,playerPos.y-1.65+Math.abs(Math.sin(walkPhase*2))*.045*walkAmount,playerPos.z);avatar.rotation.y=Number.isFinite(camera.rotation.y)?camera.rotation.y:0;
       water.position.x=playerPos.x;water.position.z=playerPos.z;
       if(thirdPerson){
         cameraBack.set(0,0,1).applyQuaternion(camera.quaternion).normalize();cameraRay.set(playerPos,cameraBack);cameraRay.far=4.5;
